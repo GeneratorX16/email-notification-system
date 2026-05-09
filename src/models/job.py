@@ -10,7 +10,7 @@ class JobStatus(str, Enum):
     SUCCESS = "SUCCESS"
     FAILED="FAILED"
 
-class Job(SQLModel):
+class Job(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
 
     recipient_email: str = Field(max_length=320, nullable=False)

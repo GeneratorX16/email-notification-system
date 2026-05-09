@@ -4,9 +4,11 @@ from src.models.template import Template
 from src.models.trigger import Trigger
 from src.core.database import engine
 
-from services.job_service import create_job
+from src.services.job_service import create_job
 
-def create_trigger(template_id: int, sender_email: str, recipients: list[str], subject = None) -> int:
+from src.core.queue import BaseQueue
+
+def create_trigger(template_id: int, sender_email: str, recipients: list[str], queue: BaseQueue, subject = None) -> int:
     """
     Generates a trigger.
 
@@ -43,7 +45,11 @@ def create_trigger(template_id: int, sender_email: str, recipients: list[str], s
         session.refresh(trigger)
 
         for email in recipients:
-            create_job(email, sender_email, trigger.id)
-    return trigger.id
+            job_id = create_job(email, sender_email, trigger.id)
+            if job_id is None:
+                raise ValueError(f"Received no job with the id {job_id}")
+            queue.enqueue(job_id)
+
+        return trigger.id
 
 
