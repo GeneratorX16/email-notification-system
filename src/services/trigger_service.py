@@ -5,10 +5,9 @@ from src.models.trigger import Trigger
 from src.core.database import engine
 
 from src.services.job_service import create_job
+from src.services.job_task import process_job_task
 
-from src.core.queue import BaseQueue
-
-def create_trigger(template_id: int, sender_email: str, recipients: list[str], queue: BaseQueue, subject = None) -> int:
+def create_trigger(template_id: int, sender_email: str, recipients: list[str], subject = None) -> int:
     """
     Generates a trigger.
 
@@ -48,7 +47,7 @@ def create_trigger(template_id: int, sender_email: str, recipients: list[str], q
             job_id = create_job(email, sender_email, trigger.id)
             if job_id is None:
                 raise ValueError(f"Received no job with the id {job_id}")
-            queue.enqueue(job_id)
+            process_job_task.delay(job_id)
 
         return trigger.id
 

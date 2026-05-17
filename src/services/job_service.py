@@ -6,39 +6,8 @@ from src.models.user import User
 from src.models.job import Job, JobStatus
 from src.models.trigger import Trigger
 from src.services.template_parser import send_mail, template_parser
+
 from src.core.database import engine
-
-def create_job(recipient_email: str, sender_email: str, trigger_id: int):
-    """
-    Generates job and returns the job_id.
-
-    Parameters
-    ----------
-    recipient_email : int
-        The email of the recipient to send the mail
-    sender_email : str
-        The email id of the sender.
-    trigger_id : int
-        The id of the source trigger.
-
-    Returns
-    -------
-    int
-        The job_id of the newly created job.
-    """
-
-    with Session(engine) as session:
-        job = Job(
-            recipient_email=recipient_email,
-            sender_email=sender_email,
-            trigger_id=trigger_id
-        )
-
-        session.add(job)
-        session.commit()
-        session.refresh(job)
-
-        return job.id
 
 def process_job(job_id: int):
     """
@@ -77,7 +46,7 @@ def process_job(job_id: int):
             user_details = session.exec(select(User).where(User.email == job.recipient_email)).first()
 
             if user_details is None:
-                print(f"FOUND NO USER WITH EMAIL {job.recipient_email}")
+                raise ValueError(f"FOUND NO USER WITH EMAIL {job.recipient_email}")
             content = template_parser(trigger.content, user_details.model_dump())
             send_mail(trigger.sender_email, job.recipient_email, trigger.subject, content)
             job.status = JobStatus.SUCCESS
@@ -87,6 +56,40 @@ def process_job(job_id: int):
             job.error_message = str(e)
         
         finally:
-            job.updated_at = datetime.now(timezone.utc)
-            session.add(job)
-            session.commit()
+            if job is not None:
+                job.updated_at = datetime.now(timezone.utc)
+                session.add(job)
+                session.commit()
+
+
+def create_job(recipient_email: str, sender_email: str, trigger_id: int):
+    """
+    Generates job and returns the job_id.
+
+    Parameters
+    ----------
+    recipient_email : int
+        The email of the recipient to send the mail
+    sender_email : str
+        The email id of the sender.
+    trigger_id : int
+        The id of the source trigger.
+
+    Returns
+    -------
+    int
+        The job_id of the newly created job.
+    """
+
+    with Session(engine) as session:
+        job = Job(
+            recipient_email=recipient_email,
+            sender_email=sender_email,
+            trigger_id=trigger_id
+        )
+
+        session.add(job)
+        session.commit()
+        session.refresh(job)
+
+        return job.id
